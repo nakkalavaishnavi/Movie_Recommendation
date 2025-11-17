@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Movie Recommender — Demo</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#6ee7b7; --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; background:linear-gradient(180deg,#071126 0%, #071832 100%); color:#e6eef8; min-height:100vh;}
+    header{display:flex;align-items:center;gap:16px;padding:20px 28px;border-bottom:1px solid rgba(255,255,255,0.03)}
+    h1{font-size:20px;margin:0}
+    .container{max-width:1100px;margin:24px auto;padding:16px}
+    .grid{display:grid;gap:16px}
+    .cols-3{grid-template-columns: 340px 1fr 360px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.02)}
+    .small{font-size:13px;color:var(--muted)}
+    .muted{color:var(--muted)}
+    label{display:block;margin-bottom:6px;font-size:13px;color:var(--muted)}
+    input, select, button, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit}
+    .btn{background:linear-gradient(90deg,var(--accent),#60a5fa);border:none;color:#032027;padding:10px 12px;font-weight:600;cursor:pointer;border-radius:10px}
+    .movie-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+    .movie{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:10px;border-radius:10px; display:flex;flex-direction:column; gap:8px}
+    .poster{height:220px;border-radius:8px;object-fit:cover;width:100%}
+    .meta{display:flex;justify-content:space-between;align-items:center}
+    .title{font-weight:700;font-size:14px}
+    .genres{font-size:12px;color:var(--muted)}
+    .stars{display:inline-flex;gap:4px}
+    .star{cursor:pointer;font-size:18px;opacity:0.55}
+    .star.active{color:gold;opacity:1}
+    .recommend-section{display:flex;flex-direction:column;gap:10px}
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px}
+    footer{margin-top:28px;color:var(--muted);text-align:center;font-size:13px}
+    @media (max-width:1000px){ .cols-3{grid-template-columns: 1fr; } .container{padding:12px} .movie-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))} .poster{height:180px} }
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden><rect width="100%" height="100%" rx="6" fill="#0b1220"/><path d="M4 7h16M4 12h10M4 17h8" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div>
+      <h1>Movie Recommender — Demo</h1>
+      <div class="small muted">Simple in-browser prototype — ratings saved locally</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid cols-3">
+      <!-- Left column: Auth & Profile -->
+      <section class="card" id="authCard">
+        <h3>Account</h3>
+        <div id="authForms">
+          <div id="registerForm">
+            <label>Username</label>
+            <input id="regUsername" placeholder="choose a username" />
+            <label>Full name (optional)</label>
+            <input id="regFullname" placeholder="Your name" />
+            <button class="btn" id="btnRegister">Register</button>
+            <div style="height:10px"></div>
+            <div class="muted small">Already registered? Use Login below.</div>
+          </div>
+
+          <hr style="border:none;height:1px;background:rgba(255,255,255,0.02);margin:12px 0">
+
+          <div id="loginForm">
+            <label>Username</label>
+            <input id="loginUsername" placeholder="enter username" />
+            <button class="btn" id="btnLogin">Login</button>
+          </div>
+        </div>
+
+        <div id="profileView" style="display:none">
+          <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+            <div style="width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#6ee7b7,#60a5fa);display:flex;align-items:center;justify-content:center;color:#022; font-weight:700;font-size:18px" id="avatar">A</div>
+            <div>
+              <div id="profileName" style="font-weight:700"></div>
+              <div class="small muted" id="profileUser"></div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="small muted">Your rated movies</div>
+            <div id="userRated" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:14px;display:flex;gap:8px">
+            <button class="btn" id="btnRefreshRec">Refresh Recommendations</button>
+            <button style="background:none;border:1px solid rgba(255,255,255,0.06);color:var(--muted);padding:8px;border-radius:10px;cursor:pointer" id="btnLogout">Logout</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Middle column: movie list & rating -->
+      <section class="card">
+        <h3>Movies</h3>
+        <div class="small muted">Rate movies — your tastes power the recommendations.</div>
+
+        <div style="margin-top:12px" id="movieContainer">
+          <div class="movie-list" id="movieList"></div>
+        </div>
+      </section>
+
+      <!-- Right column: Recommendations -->
+      <aside class="card">
+        <h3>Recommendations</h3>
+        <div class="small muted">Two quick strategies shown below</div>
+
+        <div style="margin-top:12px" class="recommend-section">
+          <div>
+            <div class="small muted">Content-based (by your top genres)</div>
+            <div id="contentRec" style="margin-top:8px"></div>
+          </div>
+
+          <div>
+            <div class="small muted" style="margin-top:12px">Collaborative-style (users similar to you)</div>
+            <div id="collabRec" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="small muted">Quick filters</div>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+              <button class="pill" onclick="showAll()">All</button>
+              <button class="pill" onclick="filterBy('Action')">Action</button>
+              <button class="pill" onclick="filterBy('Drama')">Drama</button>
+              <button class="pill" onclick="filterBy('Sci-Fi')">Sci-Fi</button>
+              <button class="pill" onclick="filterBy('Romance')">Romance</button>
+              <button class="pill" onclick="filterBy('Comedy')">Comedy</button>
+            </div>
+          </div>
+
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      This is a front-end prototype. For production you'd store users/ratings on a backend (Django/Flask + DB) and run scalable algorithms (matrix factorization, implicit feedback models, or hybrid systems).
+    </footer>
+  </main>
+
+  <script>
+    /* ---------------------
+       Sample movie dataset
+       --------------------- */
+    const MOVIES = [
+      { id: 'm1', title: 'Starlight Chase', genres: ['Action','Sci-Fi'], year: 2021, poster: 'https://picsum.photos/seed/m1/400/600' },
+      { id: 'm2', title: 'Garden of Secrets', genres: ['Drama','Romance'], year: 2019, poster: 'https://picsum.photos/seed/m2/400/600' },
+      { id: 'm3', title: 'Byte Wars', genres: ['Sci-Fi','Action'], year: 2023, poster: 'https://picsum.photos/seed/m3/400/600' },
+      { id: 'm4', title: 'Laughter Club', genres: ['Comedy'], year: 2018, poster: 'https://picsum.photos/seed/m4/400/600' },
+      { id: 'm5', title: 'Hidden Truths', genres: ['Drama','Thriller'], year: 2020, poster: 'https://picsum.photos/seed/m5/400/600' },
+      { id: 'm6', title: 'Love, Again', genres: ['Romance','Comedy'], year: 2022, poster: 'https://picsum.photos/seed/m6/400/600' },
+      { id: 'm7', title: 'Metro Run', genres: ['Action'], year: 2017, poster: 'https://picsum.photos/seed/m7/400/600' },
+      { id: 'm8', title: 'Echoes of Time', genres: ['Drama','Sci-Fi'], year: 2024, poster: 'https://picsum.photos/seed/m8/400/600' },
+      { id: 'm9', title: 'Chef\'s Promise', genres: ['Drama','Comedy'], year: 2016, poster: 'https://picsum.photos/seed/m9/400/600' },
+      { id: 'm10', title: 'Neon Highway', genres: ['Action','Thriller'], year: 2022, poster: 'https://picsum.photos/seed/m10/400/600' }
+    ];
+
+    /* ---------------------
+       LocalStorage keys & helpers
+       --------------------- */
+    const LS_USERS = 'mrs_users_v1';
+    const LS_RATINGS = 'mrs_ratings_v1'; // { username: { movieId: rating } }
+
+    function loadJSON(key, fallback) {
+      try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch (e) { return fallback; }
+    }
+    function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+    // initialize storage if empty
+    if (!loadJSON(LS_USERS, null)) saveJSON(LS_USERS, {});
+    if (!loadJSON(LS_RATINGS, null)) saveJSON(LS_RATINGS, {});
+
+    /* ---------------------
+       Rendering movies
+       --------------------- */
+    const movieListEl = document.getElementById('movieList');
+    let CURRENT_USER = null;
+    let currentFilter = null;
+
+    function renderMovies() {
+      movieListEl.innerHTML = '';
+      const ratings = loadJSON(LS_RATINGS, {});
+      MOVIES.filter(m => !currentFilter || m.genres.includes(currentFilter)).forEach(movie => {
+        const rated = (CURRENT_USER && ratings[CURRENT_USER] && ratings[CURRENT_USER][movie.id]) || 0;
+        const div = document.createElement('div');
+        div.className = 'movie';
+        div.innerHTML = `
+          <img class="poster" src="${movie.poster}" alt="${escapeHtml(movie.title)} poster" />
+          <div>
+            <div class="meta">
+              <div>
+                <div class="title">${escapeHtml(movie.title)}</div>
+                <div class="genres">${movie.genres.join(', ')} • ${movie.year}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="small muted">Your rating</div>
+                <div class="stars" data-movie="${movie.id}">
+                  ${[1,2,3,4,5].map(i => `<span class="star ${i<=rated?'active':''}" data-star="${i}" data-movie="${movie.id}">★</span>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:8px" class="small muted">Genres: ${movie.genres.join(' • ')}</div>
+          </div>
+        `;
+        movieListEl.appendChild(div);
+      });
+
+      // add star click handlers
+      document.querySelectorAll('.star').forEach(s => {
+        s.onclick = (e) => {
+          const movieId = s.dataset.movie;
+          const rating = Number(s.dataset.star);
+          if (!CURRENT_USER) { alert('Please login or register to save ratings.'); return; }
+          saveRating(CURRENT_USER, movieId, rating);
+          renderMovies();
+          refreshRecommendations();
+        };
+      });
+    }
+
+    function filterBy(genre){
+      currentFilter = genre;
+      renderMovies();
+    }
+    function showAll(){ currentFilter = null; renderMovies(); }
+
+    /* ---------------------
+       Ratings & users
+       --------------------- */
+    function registerUser(username, fullname='') {
+      username = username.trim().toLowerCase();
+      if (!username) { alert('Choose a username'); return false; }
+      const users = loadJSON(LS_USERS, {});
+      if (users[username]) { alert('Username already exists — pick another.'); return false; }
+      users[username] = { username, fullname, created: Date.now() };
+      saveJSON(LS_USERS, users);
+      alert('Registered! You are now logged in as ' + username);
+      loginUser(username);
+      return true;
+    }
+    function loginUser(username) {
+      username = username.trim().toLowerCase();
+      const users = loadJSON(LS_USERS, {});
+      if (!users[username]) { alert('No such user. Please register.'); return false; }
+      CURRENT_USER = username;
+      localStorage.setItem('mrs_current_user', username);
+      renderProfile();
+      renderMovies();
+      refreshRecommendations();
+      return true;
+    }
+    function logout(){
+      CURRENT_USER = null;
+      localStorage.removeItem('mrs_current_user');
+      document.getElementById('profileView').style.display = 'none';
+      document.getElementById('authForms').style.display = 'block';
+      renderMovies();
+      clearRecPanels();
+    }
+    function saveRating(username, movieId, rating){
+      const all = loadJSON(LS_RATINGS, {});
+      if (!all[username]) all[username] = {};
+      all[username][movieId] = rating;
+      saveJSON(LS_RATINGS, all);
+      // update profile UI
+      renderProfile();
+    }
+
+    /* ---------------------
+       Profile & UI
+       --------------------- */
+    function renderProfile(){
+      if (!CURRENT_USER) return;
+      const users = loadJSON(LS_USERS, {});
+      const ratings = loadJSON(LS_RATINGS, {});
+      const u = users[CURRENT_USER];
+      document.getElementById('authForms').style.display = 'none';
+      document.getElementById('profileView').style.display = 'block';
+      document.getElementById('profileName').innerText = u.fullname || u.username;
+      document.getElementById('profileUser').innerText = '@' + u.username;
+      document.getElementById('avatar').innerText = (u.fullname ? u.fullname[0] : u.username[0]).toUpperCase();
+
+      const rated = ratings[CURRENT_USER] || {};
+      const el = document.getElementById('userRated');
+      if (Object.keys(rated).length === 0) {
+        el.innerHTML = '<div class="small muted">You have not rated any movies yet — try rating a few for better recommendations.</div>';
+      } else {
+        el.innerHTML = Object.keys(rated).map(id => {
+          const mv = MOVIES.find(m => m.id === id);
+          return `<div style="padding:6px 0;border-bottom:1px dashed rgba(255,255,255,0.02)"><strong>${escapeHtml(mv.title)}</strong> — ${rated[id]} ★</div>`;
+        }).join('');
+      }
+    }
+
+    /* ---------------------
+       Recommendation Logic
+       --------------------- */
+
+    // content-based: compute user's genre weights and recommend top unseen movies
+    function contentBasedRecommendations(username, limit=5){
+      const ratings = loadJSON(LS_RATINGS, {});
+      const userRatings = ratings[username] || {};
+      if (Object.keys(userRatings).length === 0) return [];
+
+      // compute genre scores (sum of rating * 1 for each genre)
+      const genreScores = {};
+      for(const [movieId, rating] of Object.entries(userRatings)){
+        const mv = MOVIES.find(m=>m.id===movieId);
+        if (!mv) continue;
+        mv.genres.forEach(g => {
+          genreScores[g] = (genreScores[g] || 0) + rating;
+        });
+      }
+
+      // sort genres
+      const topGenres = Object.entries(genreScores).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+
+      // score unseen movies by matching topGenres and overall popularity (simple)
+      const seen = new Set(Object.keys(userRatings));
+      const scored = MOVIES.filter(m=>!seen.has(m.id)).map(m=>{
+        // score = sum of weights for matching genres + small boost for higher year
+        const matchScore = m.genres.reduce((s,g)=> s + (genreScores[g] || 0), 0);
+        const recency = (m.year - 2000) / 10;
+        return { movie: m, score: matchScore + recency * 0.1 };
+      }).sort((a,b)=>b.score - a.score).slice(0, limit);
+
+      return scored.map(s=>s.movie);
+    }
+
+    // collaborative-style: find similar users using cosine similarity over commonly rated movies
+    function collabRecommendations(username, limit=5){
+      const ratings = loadJSON(LS_RATINGS, {});
+      const userRatings = ratings[username] || {};
+      if (Object.keys(userRatings).length === 0) return [];
+
+      const users = Object.keys(ratings).filter(u => u !== username);
+
+      function cosineSim(a,b){
+        // a and b are objects movieId->rating
+        const common = Object.keys(a).filter(k => b[k] !== undefined);
+        if (common.length === 0) return 0;
+        let dot = 0, na = 0, nb = 0;
+        for(const k of common){
+          dot += a[k] * b[k];
+          na += a[k]*a[k];
+          nb += b[k]*b[k];
+        }
+        if (na === 0 || nb === 0) return 0;
+        return dot / (Math.sqrt(na) * Math.sqrt(nb));
+      }
+
+      // compute similarities
+      const sims = users.map(u => ({ u, sim: cosineSim(userRatings, ratings[u]) })).filter(x=>x.sim>0).sort((a,b)=>b.sim-a.sim);
+
+      if (sims.length === 0) return [];
+
+      // build candidate scores: for movies the current user hasn't rated, accumulate sim * other_user_rating
+      const candidate = {};
+      for(const s of sims.slice(0,8)){ // top neighbors
+        const other = ratings[s.u];
+        for(const [mid, r] of Object.entries(other)){
+          if (userRatings[mid] !== undefined) continue; // skip already rated
+          candidate[mid] = (candidate[mid] || 0) + s.sim * r;
+        }
+      }
+
+      // convert to array sorted by score
+      const suggestions = Object.entries(candidate).map(([mid,sc])=>{
+        const mv = MOVIES.find(m=>m.id===mid);
+        return { movie: mv, score: sc };
+      }).filter(Boolean).sort((a,b)=>b.score-a.score).slice(0, limit);
+
+      return suggestions.map(s=>s.movie);
+    }
+
+    /* ---------------------
+       UI: populate recommendation panels
+       --------------------- */
+    function clearRecPanels(){
+      document.getElementById('contentRec').innerHTML = '<div class="small muted">Login to see recommendations.</div>';
+      document.getElementById('collabRec').innerHTML = '<div class="small muted">Login to see recommendations.</div>';
+    }
+
+    function refreshRecommendations(){
+      if (!CURRENT_USER) { clearRecPanels(); return; }
+      const content = contentBasedRecommendations(CURRENT_USER, 5);
+      const collab = collabRecommendations(CURRENT_USER, 5);
+
+      const contentEl = document.getElementById('contentRec');
+      if (content.length === 0) contentEl.innerHTML = '<div class="small muted">Rate a few movies to get content-based recommendations.</div>';
+      else contentEl.innerHTML = content.map(m => `<div style="padding:8px 0;border-bottom:1px dashed rgba(255,255,255,0.02)"><strong>${escapeHtml(m.title)}</strong><div class="small muted">${m.genres.join(', ')} • ${m.year}</div></div>`).join('');
+
+      const collabEl = document.getElementById('collabRec');
+      if (collab.length === 0) collabEl.innerHTML = '<div class="small muted">No similar users found yet. Share this demo with peers or register multiple test users.</div>';
+      else collabEl.innerHTML = collab.map(m => `<div style="padding:8px 0;border-bottom:1px dashed rgba(255,255,255,0.02)"><strong>${escapeHtml(m.title)}</strong><div class="small muted">${m.genres.join(', ')} • ${m.year}</div></div>`).join('');
+    }
+
+    /* ---------------------
+       Utilities
+       --------------------- */
+    function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // On load: set up demo users for collaborative behavior (only once)
+    (function setupDemoData(){
+      const users = loadJSON(LS_USERS, {});
+      const ratings = loadJSON(LS_RATINGS, {});
+      // create two demo users with some ratings so collaborative method has data
+      if (!users['alice_demo']) {
+        users['alice_demo'] = { username:'alice_demo', fullname:'Alice Demo', created: Date.now() };
+        ratings['alice_demo'] = { m1:5, m3:4, m4:2, m6:4 };
+      }
+      if (!users['bob_demo']) {
+        users['bob_demo'] = { username:'bob_demo', fullname:'Bob Demo', created: Date.now() };
+        ratings['bob_demo'] = { m2:5, m5:4, m6:3, m8:5 };
+      }
+      saveJSON(LS_USERS, users);
+      saveJSON(LS_RATINGS, ratings);
+    })();
+
+    /* ---------------------
+       Event bindings
+       --------------------- */
+    document.getElementById('btnRegister').onclick = () => {
+      const u = document.getElementById('regUsername').value;
+      const nm = document.getElementById('regFullname').value;
+      registerUser(u, nm);
+      document.getElementById('regUsername').value = '';
+      document.getElementById('regFullname').value = '';
+    };
+    document.getElementById('btnLogin').onclick = () => {
+      const u = document.getElementById('loginUsername').value;
+      loginUser(u);
+      document.getElementById('loginUsername').value = '';
+    };
+    document.getElementById('btnLogout').onclick = () => { if (confirm('Logout?')) logout(); };
+    document.getElementById('btnRefreshRec').onclick = () => refreshRecommendations();
+
+    // restore session
+    (function init(){
+      const cur = localStorage.getItem('mrs_current_user');
+      if (cur) { CURRENT_USER = cur; }
+      renderMovies();
+      if (CURRENT_USER) renderProfile();
+      refreshRecommendations();
+    })();
+
+    /* ---------------------
+       Notes:
+       - This is a client-side demo. For real systems:
+         * store users and ratings on a backend (Django/Flask + DB)
+         * use standard training: matrix factorization (ALS), neural CF (e.g., NCF), session-based, or large-scale content embeddings.
+         * combine content-based and collaborative signals (hybrid).
+       - Replace sample data and images with real dataset (e.g., MovieLens) for realistic performance.
+       --------------------- */
+  </script>
+</body>
+</html>
